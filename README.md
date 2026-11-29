@@ -36,7 +36,13 @@ bash scripts/run_mmmu_eval.sh \
   --data_root <MMMU HF 캐시 디렉터리> \
   --output_dir ./results/baseline_mmmu_pro_cot
 ```
-**2. 제출 모델 만들기와 평가(환경 → 데이터 → 학습 → 병합 → 평가)**: [`final_submission/REPRODUCE.md`](final_submission/REPRODUCE.md). 모든 명령은 `final_submission/code/`에서 실행한다. 단계마다 확인용 해시와 기대 결과가 적혀 있다.
+**2. 제출 모델 만들기와 평가(환경 → 데이터 → 학습 → 병합 → 평가)**: `final_submission/code/`에서 스크립트로 한 번에 실행한다(명령어 모음은 [`final_submission/README.md`](final_submission/README.md)의 "재현 명령어 모음").
+```bash
+cd final_submission/code && export HF_TOKEN=...
+bash repro/setup_env.sh      # 환경 (처음 한 번)
+bash repro/run_all.sh        # 두 모델 학습 + 평가 + 비교.   학습만: repro/train_all.sh, 평가만: repro/eval_all.sh
+```
+단계별 명령과 확인용 해시, 기대 결과는 [`final_submission/REPRODUCE.md`](final_submission/REPRODUCE.md).
 
 **3. MMMU test와 MMMU-Pro 평가**: [`final_submission/REPRODUCE.md`](final_submission/REPRODUCE.md) 9절(`bash lab/eval_extra.sh check|smoke|plan|run`).
 
