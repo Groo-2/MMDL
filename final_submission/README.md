@@ -37,7 +37,7 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 - 끊겨도 **같은 명령을 다시 실행하면** 끝난 단계와 끝난 문항은 건너뛰고 이어서 한다. 어떤 명령이 실행될지만 보려면 `DRYRUN=1`을 앞에 붙인다. conda 없이 지금 python 환경을 그대로 쓰려면 `SKIP_CONDA=1`, 환경 이름은 `TRAIN_ENV`, `EVAL_ENV`로 바꾼다.
 - 결과는 `results/dpo_dvmx1/`(우리 모델)와 `results/base_130/`(baseline)에 쌓인다. validation은 `run_00`, `run_01`(seed 42, 43), 그 외 벤치마크는 `<벤치마크>/run_NN`.
 
-**걸리는 시간.** 측정값: 우리 모델 DPO 학습 8,321초(약 2.3시간), 우리 모델 validation 평가 한 seed 약 1.6시간, 우리 모델 MMMU-Pro standard10 약 3.7시간, base는 같은 standard10에 약 12.5시간. 나머지는 이 값에서 환산한 **추정**이다: `run_all.sh`(학습 + validation 평가)는 내려받기를 빼고 약 13~17시간, `EXTRA=1`의 MMMU test는 우리 모델 약 20시간, base는 약 60시간이다(base는 32,768토큰까지 도는 반복이 많다). 우리 모델이 훨씬 빠른 이유가 곧 이득의 출처다(아래 결과 해석).
+**걸리는 시간.** 측정값: 우리 모델 DPO 학습 8,321초(약 2.3시간), 우리 모델 validation 평가 한 seed 약 1.6시간, 우리 모델 MMMU-Pro standard10 약 3.7시간, base는 같은 standard10에 약 12.5시간. 나머지는 이 값에서 환산한 **추정**이다: `run_all.sh`(학습 + validation 평가)는 내려받기를 빼고 약 13~17시간, `EXTRA=1`의 MMMU test는 우리 모델 약 20시간(추정), base는 이번에 약 85시간 걸렸다(시작과 종료 시각에서 중간 중단을 뺀 근사값. base는 32,768토큰까지 도는 반복이 많다). 우리 모델이 훨씬 빠른 이유가 곧 이득의 출처다(아래 결과 해석).
 
 **스크립트가 부르는 원래 명령.** 스크립트 없이 단계별로 직접 실행하려면 [`REPRODUCE.md`](REPRODUCE.md) 2~7절의 명령을 쓴다. 스크립트와 1:1로 대응한다.
 
