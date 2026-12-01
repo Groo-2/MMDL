@@ -118,7 +118,7 @@ python lab/summarize_runs.py compare results/base_130 results/dpo_dvmx1      # �
 확인하지 못함
 - **새 머신에서 학습과 평가를 끝까지 한 번 더 돌려 보지는 않았다.** 위 단계들은 학습에 쓴 실제 명령과 코드이고 GPU가 필요한 부분은 실습실에서 실행한 기록이 있지만, 이 문서의 순서 그대로를 처음부터 끝까지 실행한 것은 아니다.
 - 방법 B(쌍을 새로 만드는 경로)로 만든 모델의 점수.
-- MMMU test와 MMMU-Pro 평가의 **실행**(코드는 준비했고 9절 방법으로 GPU에서 돌리면 된다). 실행하면 `README.md`의 해당 절에 결과를 추가한다.
+- MMMU test와 MMMU-Pro 평가는 실습실 GPU에서 9절 방법(`eval_extra.sh run`)으로 실제로 실행했고 결과는 `README.md`의 "추가 평가"에 있다(seed 42 한 번). 같은 평가를 `repro/` 스크립트로 묶어 처음부터 다시 실행해 본 것은 아니다.
 
 ## 9. MMMU test와 MMMU-Pro 평가 (6단계의 병합까지 끝난 뒤, 평가 환경 mmdl130에서)
 | 벤치마크 | 문항 수 | 데이터 | 비고 |

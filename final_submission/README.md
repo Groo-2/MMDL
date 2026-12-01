@@ -140,11 +140,31 @@ python lab/summarize_runs.py compare results/<base 태그> results/dpo_dvmx1
 ```
 기대 결과(CUDA 13 환경)는 위 결과 표의 제출 모델 행이다(전체 65.89%, Music 43.3%). 응답은 샘플링(T 0.7)이라 점수가 문항 단위로 약 12~14% 다르게 나올 수 있고, 두 seed 평균 기준으로 비교한다.
 
-## 추가 평가: MMMU test, MMMU-Pro (코드 준비됨, 아직 실행하지 않음)
-- 제출 모델을 MMMU test(10,500문항)와 MMMU-Pro(standard 10지선다, standard 4지선다, vision 각 1,730문항)로도 평가하는 코드를 준비했다. **이 평가는 아직 실행하지 않았고** 이 문서의 모든 점수는 MMMU validation 기준이다. 실행하면 결과를 이 절에 추가한다.
-- 평가 방식(프롬프트, sampling, 파서, Llama judge, 최대 32,768토큰)은 validation과 같고 바뀌는 것은 데이터와 vision 프롬프트(MMMU-Pro 공식 `cot.vision`)뿐이다. 실행 방법은 [`REPRODUCE.md`](REPRODUCE.md) 9절, 데이터와 revision은 `code/mmmu_eval/benchmarks.py`.
+## 추가 평가: MMMU-Pro, MMMU test (seed 42 한 번)
+MMMU validation으로 고른 제출 모델을 선택에 쓰지 않은 데이터로도 확인했다. 평가 방식(프롬프트, sampling, 파서, Llama judge, 최대 32,768토큰)은 validation과 같고 바뀐 것은 데이터와 vision 프롬프트(MMMU-Pro 공식 `cot.vision`)뿐이다. 점수는 **전체 문항 평균(micro)** 이다. 평가 방법은 [`REPRODUCE.md`](REPRODUCE.md) 9절, 데이터와 revision은 `code/mmmu_eval/benchmarks.py`.
+
+| 평가 | 문항 수 | baseline | 우리 모델 | 차이 (95% 구간) |
+|---|---|---|---|---|
+| MMMU-Pro standard (10지선다) | 1,730 | 899 (51.97%) | 934 (**53.99%**) | +2.02%p [+0.00, +4.10] |
+| MMMU-Pro vision | 1,730 | 845 (48.84%) | 897 (**51.85%**) | +3.01%p [+1.04, +4.91] |
+| MMMU test | 10,500 | (base 평가 진행 중, 완료 후 추가) | 6,838 (**65.12%**) | - |
+
+괄호 앞 숫자는 맞힌 문항 수이다. 구간은 문항 단위 paired bootstrap(10,000회)이다. 공식 MMMU-Pro 점수는 standard(10)와 vision의 평균이며, 이 표는 두 설정을 따로 적었다.
+
+| 항목 (seed 42) | Pro standard | | Pro vision | | MMMU test |
+|---|---|---|---|---|---|
+| | baseline | 우리 모델 | baseline | 우리 모델 | 우리 모델 |
+| 32,768토큰에서 잘린 문항 | 200 | 25 | 209 | 34 | 183 |
+| 요청 오류(오답 처리) | 0 | 0 | 14 | 0 | 0 |
+
+**해석과 한계**
+- 두 Pro 설정과 validation에서 우리 모델이 baseline보다 높았고, 잘린 문항이 baseline은 11.6~12.1%, 우리 모델은 1.4~2.0%로 줄었다. validation과 같은 패턴이라 **이득의 상당 부분은 끝맺음에서 온다**고 본다. 새 지식이 늘었다는 증거는 이 평가로도 확인하지 못했다.
+- **standard(10지선다)의 차이는 구간 하한이 0.00**이라 이 한 번의 결과만으로는 유의하다고 단정하지 않는다.
+- **MMMU-Pro 1,730문항 중 577문항은 MMMU validation에서 온 문항**(id가 `validation_`)이라 모델 선택에 쓴 데이터다. 선택과 무관한 것은 `test_` 출신 1,153문항이다. 그 문항만 보면 우리 모델이 standard 635/1,153(55.1%) 대 608(52.7%), vision 604/1,153(52.4%) 대 572(49.6%)로 같은 방향이다(구간은 계산하지 않았다). `code/lab/pro_origin_split.py`가 출처별로 나눈다.
+- **모든 결과가 seed 42 한 번**이다. 같은 모델도 seed만 바꾸면 문항별 정오가 약 12~14% 달라지는데, 위 구간은 문항 표본의 불확실성만 반영하고 seed 변동은 반영하지 못한다. seed 43은 사용 가능한 GPU 시간이 모자라 돌리지 못했다.
+- baseline vision의 요청 오류 14건은 오답으로 처리했다.
+- 채점은 validation과 같은 방식(Answer 줄 → Llama judge → 오답, 무작위 추측 없음)이라 공식 평가 코드의 점수와 다를 수 있다. 두 모델은 같은 방식으로 비교했다.
 - 기존 validation 평가가 그대로인지 실제 base 결과 900문항을 예전 코드와 새 코드로 채점해서 비교했다(최종 응답 파일이 바이트 단위로 같고 요약 값도 같다).
-- **MMMU-Pro 1,730문항 중 577문항은 MMMU validation에서 온 것이다**(문항 id가 `validation_`로 시작). 모델을 validation 점수로 골랐기 때문에 이 577문항의 결과는 선택에 쓰지 않은 데이터가 아니다. 선택과 무관한 결과는 MMMU test와 MMMU-Pro의 `test_` 1,153문항이고, `code/lab/pro_origin_split.py`가 출처별로 나눠 준다.
 
 ## 재현할 수 있는 범위와 한계
 - 코드, 쌍·선별 결과, 평가 결과, 해시는 제출물에 포함되거나 위 문서에 적혀 있다. 모델 가중치는 과제 규칙에 따라 저장소에 올리지 않았다.
