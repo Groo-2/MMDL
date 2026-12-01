@@ -6,7 +6,7 @@ baseline(과제 1)은 최상위 [`baseline/`](../baseline/)과 [`reports/mmmu_ba
 ## 폴더 구성
 | 경로 | 내용 |
 |---|---|
-| [`report/`](report/) | 결과 문서. [`실험_정리.md`](report/실험_정리.md)(실험별 이유, 벤치마크 선택 이유, 파라미터, 원인 분석, 학습 방식의 기본 개념, 한계), `figures/`(그림 11개), `tables/`·`table_images/`(표 11개를 md, csv, tex와 그림으로), `data/`, `scripts/`(`make_all.py`, `holdout_analysis.py`) |
+| [`report/`](report/) | 결과 문서. [`실험_정리.md`](report/실험_정리.md)(실험별 이유, 벤치마크 선택 이유, 파라미터, 원인 분석, 학습 방식의 기본 개념, 한계), `figures/`(그림 12개: fig1~11은 validation 실험, fig12는 MMMU-Pro와 test 정확도로, 실습실의 평가 결과(`results/*/mmmu_*/run_00`)에서 따로 만들었고 `make_all.py`의 대상이 아니다), `tables/`·`table_images/`(표 11개를 md, csv, tex와 그림으로), `data/`, `scripts/`(`make_all.py`, `holdout_analysis.py`) |
 | [`code/`](code/) | 학습·선별·평가 코드와 실행 문서. 아래 "코드" 절 참고 |
 | [`code/repro/`](code/repro/) | **재현 스크립트**: 학습, 평가, 학습+평가를 한 번에 돌리는 명령어(아래 "재현 명령어 모음") |
 | [`REPRODUCE.md`](REPRODUCE.md) | **재현 절차**(환경 → 데이터 → 학습 → 평가). 단계마다 해시와 기대값을 적었다 |
@@ -79,6 +79,8 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 
 신뢰구간은 문항 단위 paired bootstrap(10,000회). 모든 모델의 요청 오류는 0이다.
 
+![MMMU validation 정확도(전체, Music)](report/figures/fig1_main_results.png)
+
 **해석상 주의**
 - 세 모델끼리의 전체 점수 차이(최대 1.6%p)는 통계적으로 구분되지 않는다. 제출 모델이 가장 높지만 "더 낫다"고 단정할 수 없다.
 - 이득은 거의 전부 base가 32,768토큰 안에 끝내지 못하던 문항(루프)이 답을 내게 된 데서 온다. 끝내는 문항의 정확도는 그대로여서 **새 지식이 늘었다는 증거는 없다.** 악보 홀드아웃에서 base와 모델이 둘 다 끝낸 문항만 비교해도 MusiXQA 학습 모델의 정확도 변화는 −1.0%p [−3.5, +1.2]로 0과 구분되지 않는다(`report/tables/table10_*`). 다만 가장 중요한 PitchReading은 base가 거의 끝내지 못해 비교할 수 없다.
@@ -148,6 +150,8 @@ MMMU validation으로 고른 제출 모델을 선택에 쓰지 않은 데이터�
 | MMMU-Pro standard (10지선다) | 1,730 | 899 (51.97%) | 934 (**53.99%**) | +2.02%p [+0.00, +4.10] |
 | MMMU-Pro vision | 1,730 | 845 (48.84%) | 897 (**51.85%**) | +3.01%p [+1.04, +4.91] |
 | MMMU test | 10,500 | 6,323 (60.22%) | 6,838 (**65.12%**) | +4.90%p [+4.13, +5.70] |
+
+![MMMU-Pro, MMMU test 정확도](report/figures/fig12_pro_test_accuracy.png)
 
 괄호 앞 숫자는 맞힌 문항 수이다. 구간은 문항 단위 paired bootstrap(10,000회)이다. 공식 MMMU-Pro 점수는 standard(10)와 vision의 평균이며, 이 표는 두 설정을 따로 적었다.
 
