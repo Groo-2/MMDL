@@ -97,4 +97,4 @@ bash lab/eval_extra.sh check    # 데이터 점검 (내려받기 포함, GPU 불
 bash lab/eval_extra.sh smoke    # 과목당 1문항으로 전 과정 확인
 bash lab/eval_extra.sh run      # 본 평가 (이어받기 지원)
 ```
-자세한 설명은 저장소 `final_submission/REPRODUCE.md` 9절. 결과는 `results/<태그>/<벤치마크>/run_NN`에 쌓인다. MMMU-Pro의 577문항은 MMMU validation에서 온 문항이라 `lab/pro_origin_split.py`로 출처별로 나눠 본다.
+자세한 설명은 저장소 `final_submission/REPRODUCE.md` 8절. 결과는 `results/<태그>/<벤치마크>/run_NN`에 쌓인다. MMMU-Pro의 577문항은 MMMU validation에서 온 문항이라 `lab/pro_origin_split.py`로 출처별로 나눠 본다.

@@ -4,7 +4,7 @@
 #   bash repro/prepare_data.sh
 source "$(dirname "$0")/_common.sh"
 
-ok_hash() { [[ "$DRYRUN" != "1" && -f "$1" ]] && [[ "$(python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1")" == "$2" ]]; }
+ok_hash() { [[ "$DRYRUN" != "1" && -f "$1" ]] && [[ "$(sha256_of "$1")" == "$2" ]]; }
 
 log "1) DeepVision 수학 원본 (고정 revision d90619a3)"
 PARQ=data/general/deepvision/math-77k.parquet
@@ -23,9 +23,10 @@ fi
 log "3) MusiXQA 객관식 릴리스 (GitHub 릴리스, MIT 라이선스 원본 puar-playground/MusiXQA 기반)"
 if [[ -d data/musixqa/images && -f data/musixqa/train_recipe.reviewed.jsonl ]]; then echo "  이미 풀려 있다. 건너뜀"; else
   run mkdir -p data/musixqa
-  run curl -fL -o data/musixqa/_release.zip "$MUSIXQA_URL"
+  # curl, unzip이 없어도 되도록 환경의 파이썬으로 내려받고 푼다
+  in_env "$TRAIN_ENV" python -c "import urllib.request as u, sys; u.urlretrieve(sys.argv[1], sys.argv[2])" "$MUSIXQA_URL" data/musixqa/_release.zip
   check_hash data/musixqa/_release.zip "$SHA_MUSIXQA_ZIP"
-  run unzip -q -o data/musixqa/_release.zip -d data/musixqa
+  in_env "$TRAIN_ENV" python -c "import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" data/musixqa/_release.zip data/musixqa
   run rm -f data/musixqa/_release.zip
 fi
 

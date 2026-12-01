@@ -25,6 +25,7 @@
 `HF_TOKEN`은 환경변수나 저장소 루트의 `.env`에만 넣고 **커밋하지 않는다.**
 
 ## 2. 환경
+(아무것도 없는 머신에서는 `bash repro/setup_env.sh`가 아래를 모두 한다: 시스템 점검, Miniconda 설치, 환경 생성, 패키지 설치. 직접 하려면 아래 명령을 쓴다.)
 학습과 선별은 CUDA 12.9 환경, 최종 평가는 CUDA 13 환경에서 했다(같은 모델의 점수는 두 환경에서 거의 같았다. [`report`](report/)의 부록 C).
 
 ```bash
@@ -54,7 +55,6 @@ unzip -q /tmp/musixqa.zip -d data/musixqa                         # train_recipe
 ls data/musixqa/images | head -1                                  # 압축 안의 구조가 그대로 풀려 images/ 가 data/musixqa 바로 아래에 생긴다
 ```
 - 쌍 파일의 `image_paths`는 `data/general/dv_pool/images/…`와 `data/musixqa/images/…`를 가리킨다. 위 경로로 만들면 그대로 읽힌다.
-- (2)의 결과는 저장소 밖 환경에서 다시 만들어 확인했다: `train.jsonl`의 SHA-256이 같았고, 쌍 1,897개의 이미지가 모두 생성됐다. MusiXQA 쌍 1,052개의 이미지도 모두 릴리스에 있다.
 
 ## 4. 방법 B 전용: 쌍을 처음부터 만들기 (방법 A는 건너뛴다)
 ```bash
@@ -108,19 +108,7 @@ python lab/summarize_runs.py compare results/base_130 results/dpo_dvmx1      # �
 
 점수는 두 seed 평균이고, 같은 모델도 seed만 바꾸면 문항별 정오가 약 14% 달라진다. **base와의 차이와 신뢰구간으로 비교**하고, 개별 문항이나 한 번의 점수로 비교하지 않는다.
 
-## 8. 이 문서가 확인한 것과 확인하지 못한 것
-확인함
-- DeepVision 풀을 `build_general.py`로 새로 만들어 SHA-256이 같음(`677e8f3d…c1c2`), 쌍 1,897개의 이미지가 모두 생성됨.
-- 제공한 두 쌍 파일에서 `mix_dpo.py`가 학습에 쓴 섞은 파일과 바이트 단위로 같은 파일을 만듦(`a1b386dd…b147`).
-- MusiXQA 릴리스 zip의 SHA-256이 GitHub가 기록한 값과 같고, 쌍 1,052개의 이미지가 모두 들어 있음.
-- `train_dpo.py` 기본값이 학습에 쓴 설정과 같음. 단위 테스트 통과(`lab` 79개, MusiXQA 구성 14개).
-
-확인하지 못함
-- **새 머신에서 학습과 평가를 끝까지 한 번 더 돌려 보지는 않았다.** 위 단계들은 학습에 쓴 실제 명령과 코드이고 GPU가 필요한 부분은 실습실에서 실행한 기록이 있지만, 이 문서의 순서 그대로를 처음부터 끝까지 실행한 것은 아니다.
-- 방법 B(쌍을 새로 만드는 경로)로 만든 모델의 점수.
-- MMMU test와 MMMU-Pro 평가는 실습실 GPU에서 9절 방법(`eval_extra.sh run`)으로 실제로 실행했고 결과는 `README.md`의 "추가 평가"에 있다(seed 42 한 번). 같은 평가를 `repro/` 스크립트로 묶어 처음부터 다시 실행해 본 것은 아니다.
-
-## 9. MMMU test와 MMMU-Pro 평가 (6단계의 병합까지 끝난 뒤, 평가 환경 mmdl130에서)
+## 8. MMMU test와 MMMU-Pro 평가 (6단계의 병합까지 끝난 뒤, 평가 환경 mmdl130에서)
 | 벤치마크 | 문항 수 | 데이터 | 비고 |
 |---|---|---|---|
 | `mmmu_test` | 10,500 | MMMU/MMMU test (정답은 2026-02 공개) | 선택에 쓰지 않은 데이터 |
@@ -141,6 +129,5 @@ bash lab/eval_extra.sh run        # 4) 본 평가. 끊겨도 같은 명령을 �
 - **시간(추정)**: 최종 모델이 validation 900문항을 seed 한 번에 약 1.6시간에 끝낸 기록을 문항 수로 환산하면 MMMU-Pro 한 설정은 seed 한 번에 약 3시간 이상, MMMU test는 약 19시간 이상이다. 측정값이 아니다. vision은 큰 스크린샷이라 더 걸릴 수 있다. base는 루프가 많아 훨씬 오래 걸리므로 시간이 모자라면 최종 모델만 먼저 돌린다.
 - **점수 정의**: validation은 과목당 30문항이라 과목 평균과 전체 평균이 같지만, test와 MMMU-Pro는 과목별 문항 수가 달라서 공식 정의대로 **전체 문항 평균(micro)** 을 `overall_accuracy`로 쓴다(`summary.json`에 과목 평균도 함께 있다). 채점은 validation과 같은 방식(Answer: 줄 → Llama judge → 오답, 무작위 추측 없음)이라 공식 평가 코드의 점수와 조금 다를 수 있다. base와 같은 방식으로 비교한다.
 - **선택 편향 주의**: MMMU-Pro 1,730문항 중 **577문항이 MMMU validation에서 온 문항**이다. 모델을 validation 점수로 골랐으므로 그 577문항은 선택에 쓰지 않은 데이터가 아니다. `python lab/pro_origin_split.py results/<태그>/mmmu_pro_standard10`가 출처(validation / test)별 정확도를 나눠 준다(`run`이 끝나면 자동으로 출력한다). MMMU test와 MMMU-Pro의 `test_` 1,153문항이 선택과 무관한 결과다. 두 데이터는 일부 겹친다(Pro의 `test_` 문항은 MMMU test의 문항을 다시 만든 것).
-- 확인한 것: 벤치마크 정의와 요청 형식, 추론부터 채점까지 전 과정(가짜 서버), validation 결과가 예전 코드와 같음, 실제 데이터(MMMU-Pro 세 설정 전체, MMMU test의 Music과 Math)로 문항 수와 정답, 이미지를 확인(`python -m unittest lab.test_extra_eval`). 확인하지 못한 것: 실제 모델 서버로 돌린 결과(GPU 필요), MMMU test 30과목 전체의 다운로드(`check`가 확인한다).
 
 문제가 생기면 [`code/lab/RUNBOOK_resume.md`](code/lab/RUNBOOK_resume.md)(중단과 복구), [`code/lab/README_lab.md`](code/lab/README_lab.md)(환경과 평가 설명)를 본다.

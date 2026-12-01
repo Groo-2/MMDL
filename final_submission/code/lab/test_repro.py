@@ -182,6 +182,86 @@ class Order(unittest.TestCase):
         self.assertIn("해시 불일치", r.stderr)
 
 
+def bash_in_repo(code, **env):
+    full = dict(os.environ)
+    full.update(env)
+    r = subprocess.run(["bash", "-c", "source repro/_common.sh; " + code], cwd=CODE, env=full, capture_output=True, text=True, timeout=60)
+    return r.returncode, r.stdout + r.stderr
+
+
+class FromScratch(unittest.TestCase):
+    """아무것도 없는 머신을 전제로 한다: conda도, 환경도, curl/unzip/시스템 python도 있다고 가정하지 않는다."""
+
+    def test_no_hidden_assumptions_in_scripts(self):
+        data = (CODE / "repro" / "prepare_data.sh").read_text(encoding="utf-8")
+        code = "\n".join(l for l in data.splitlines() if not l.lstrip().startswith("#"))      # 주석은 제외하고 실제 명령만 본다
+        for needle in ("unzip ", "curl ", "python3", "shasum"):
+            self.assertNotIn(needle, code, needle)
+        self.assertNotIn("python3", COMMON)          # 해시는 sha256sum, 다운로드는 curl 또는 wget, 파이썬은 환경 것
+
+    def test_run_all_starts_from_nothing(self):
+        rc, out = dry("run_all.sh", REPRO_ASSUME_NO_CONDA="1")
+        self.assertEqual(rc, 0, out)
+        p = [out.find(n) for n in ("시스템 점검", "Miniconda 설치", "conda create -y -n mmdl ", "conda create -y -n mmdl130 ",
+                                   "build_general.py", "train_dpo.py", "merge_lora.py", "eval_queue.py dpo_dvmx1=")]
+        self.assertTrue(all(i >= 0 for i in p), (p, out[-800:]))
+        self.assertEqual(p, sorted(p))
+
+    def test_data_step_needs_no_curl_or_unzip(self):
+        rc, out = dry("prepare_data.sh")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("urllib.request", out)
+        self.assertIn("zipfile", out)
+
+    def test_check_system_dryrun_and_real(self):
+        rc, out = dry("check_system.sh")
+        self.assertEqual(rc, 0, out)
+        full = dict(os.environ, HF_TOKEN="x")
+        full.pop("DRYRUN", None)
+        r = subprocess.run(["bash", str(CODE / "repro" / "check_system.sh")], cwd=CODE, env=full, capture_output=True, text=True, timeout=60)
+        if sys.platform != "linux":                 # 맥에서는 Linux x86_64가 아니라서 실패해야 한다
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("Linux x86_64가 필요하다", r.stdout)
+            self.assertIn("nvidia-smi가 없다", r.stdout)
+
+    def test_sha256_helper(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as f:
+            f.write("abc")
+        rc, out = bash_in_repo(f'sha256_of {f.name}')
+        os.unlink(f.name)
+        self.assertEqual(out.strip(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
+    def test_installs_miniconda_when_missing_with_fake_installer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            installer = Path(tmp) / "fake_installer.sh"
+            installer.write_text('#!/bin/bash\n# 가짜 Miniconda 설치 파일: -b -p <디렉터리>\nd="$3"\nmkdir -p "$d/etc/profile.d" "$d/condabin"\n'
+                                 'echo "" > "$d/etc/profile.d/conda.sh"\nprintf \'#!/bin/bash\\necho fake-conda\\n\' > "$d/condabin/conda"\nchmod +x "$d/condabin/conda"\n')
+            target = Path(tmp) / "mc3"
+            # conda가 없는 PATH에서 시작한다 (/usr/bin:/bin 에는 conda가 없다)
+            rc, out = bash_in_repo("ensure_conda && command -v conda", PATH="/usr/bin:/bin", MINICONDA_URL=f"file://{installer}",
+                                   MINICONDA_DIR=str(target), REPRO_ASSUME_NO_CONDA="0", HOME=tmp, DRYRUN="0")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("Miniconda를", out)
+            self.assertTrue((target / "condabin" / "conda").exists())
+
+    def test_install_failure_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            installer = Path(tmp) / "bad.sh"
+            installer.write_text("#!/bin/bash\nexit 1\n")
+            rc, out = bash_in_repo("ensure_conda", PATH="/usr/bin:/bin", MINICONDA_URL=f"file://{installer}",
+                                   MINICONDA_DIR=str(Path(tmp) / "mc3"), HOME=tmp, DRYRUN="0")
+            self.assertEqual(rc, 2, out)
+            self.assertIn("설치에 실패", out)
+
+    def test_missing_env_is_created_not_assumed(self):
+        """환경이 없으면 setup_env.sh를 부른다 (맥에서는 시스템 점검이 막아서 안내가 나온다)."""
+        if sys.platform == "linux":
+            self.skipTest("리눅스에서는 실제로 환경을 만들려 한다")
+        rc, out = bash_in_repo("in_env no_such_env_for_test python -c 'print(1)'", TRAIN_ENV="no_such_env_for_test", DRYRUN="0", SKIP_CONDA="0")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("가 없어서 만든다", out)
+
+
 def write_run(root, run, rows):
     d = Path(root) / f"run_{run:02d}"
     d.mkdir(parents=True)

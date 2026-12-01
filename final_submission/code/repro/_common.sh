@@ -43,30 +43,74 @@ run() {
   [[ "$DRYRUN" == "1" ]] || "$@"
 }
 
-# conda를 PATH에 올린다 (새 셸에서 conda 명령이 안 보일 때가 있다). 없으면 중단한다
-ensure_conda() {
-  if ! command -v conda >/dev/null 2>&1; then
-    for c in "$HOME/miniconda3" "$HOME/anaconda3" "/opt/conda"; do
-      if [[ -f "$c/etc/profile.d/conda.sh" ]]; then set +u; source "$c/etc/profile.d/conda.sh"; set -u; break; fi
-    done
-  fi
-  command -v conda >/dev/null 2>&1 || { echo "conda를 찾지 못했다. 설치하거나 SKIP_CONDA=1로 현재 python을 쓰세요 (README 참고)." >&2; exit 2; }
+MINICONDA_DIR="${MINICONDA_DIR:-$HOME/miniconda3}"
+MINICONDA_URL="${MINICONDA_URL:-https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh}"
+
+# URL을 내려받는다. curl이 없으면 wget을 쓴다
+fetch() {   # <url> <저장 경로>
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+  else echo "curl 또는 wget이 필요하다 (Miniconda를 내려받으려면). 둘 다 없으면 설치한 뒤 다시 실행하세요." >&2; return 1; fi
 }
 
+# conda를 PATH에 올린다 (새 셸에서 conda 명령이 안 보일 때가 있다). 찾으면 0, 없으면 1
+find_conda() {
+  command -v conda >/dev/null 2>&1 && return 0
+  local c
+  for c in "$MINICONDA_DIR" "$HOME/miniconda3" "$HOME/anaconda3" "/opt/conda"; do
+    if [[ -f "$c/etc/profile.d/conda.sh" ]]; then
+      set +u; source "$c/etc/profile.d/conda.sh"; set -u
+      export PATH="$c/condabin:$PATH"
+      command -v conda >/dev/null 2>&1 && return 0
+    fi
+  done
+  return 1
+}
+
+# conda가 없으면 Miniconda를 설치한다 (sudo 필요 없음, $HOME 아래에만 설치). REPRO_ASSUME_NO_CONDA=1은 테스트용
+ensure_conda() {
+  if [[ "${REPRO_ASSUME_NO_CONDA:-0}" != "1" ]] && find_conda; then return 0; fi
+  if [[ "$DRYRUN" == "1" ]]; then
+    printf '+ [conda 없음] Miniconda 설치: 내려받기 %s -> bash 설치파일 -b -p %s\n' "$MINICONDA_URL" "$MINICONDA_DIR"
+    return 0
+  fi
+  log "conda가 없어서 Miniconda를 $MINICONDA_DIR 에 설치한다 (sudo 필요 없음)"
+  local installer; installer="$(mktemp /tmp/miniconda_installer.XXXXXX.sh)"
+  fetch "$MINICONDA_URL" "$installer" || exit 2
+  bash "$installer" -b -p "$MINICONDA_DIR" || { echo "Miniconda 설치에 실패했다." >&2; rm -f "$installer"; exit 2; }
+  rm -f "$installer"
+  find_conda || { echo "Miniconda를 설치했지만 conda를 찾지 못했다 ($MINICONDA_DIR)." >&2; exit 2; }
+}
+
+# 환경이 이 이름으로 존재하는지
+env_exists() { conda env list | awk '{print $1}' | grep -qx "$1"; }
+
 # conda 환경 안에서 명령을 실행한다. 사용: in_env <환경이름> <명령...>
+# conda나 환경이 없으면 먼저 설치하고 만든다 (이미 있다고 가정하지 않는다)
 in_env() {
   local env="$1"; shift
   if [[ "$SKIP_CONDA" == "1" ]]; then run "$@"; return; fi
   if [[ "$DRYRUN" == "1" ]]; then printf '+ [conda:%s] %s\n' "$env" "$*"; return; fi
   ensure_conda
+  if ! env_exists "$env"; then
+    log "conda 환경 $env 가 없어서 만든다 (repro/setup_env.sh)"
+    if [[ "$env" == "$TRAIN_ENV" ]]; then bash repro/setup_env.sh train; else bash repro/setup_env.sh eval; fi
+  fi
   printf '+ [conda:%s] %s\n' "$env" "$*"
   # 하위 셸에서 활성화한다 (인자에 ; ( ) 가 있어도 그대로 전달되고, 활성화는 이 명령 하나에만 적용된다)
   (
     source lab/activate_env.sh
-    lab_activate_conda "$env" || { echo "conda 환경 $env 를 활성화하지 못했다. bash repro/setup_env.sh 로 만드세요." >&2; exit 2; }
+    lab_activate_conda "$env" || { echo "conda 환경 $env 를 활성화하지 못했다. bash repro/setup_env.sh 를 먼저 실행해 보세요." >&2; exit 2; }
     export PYTHONUNBUFFERED=1
     "$@"
   )
+}
+
+# SHA-256 (리눅스 기본 도구만 쓴다. 파이썬이 없어도 된다)
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  else echo "sha256sum이 없다" >&2; return 1; fi
 }
 
 # 파일의 SHA-256이 기대값과 같은지 확인한다 (DRYRUN이면 건너뜀)
@@ -74,7 +118,7 @@ check_hash() {
   local file="$1" want="$2" got
   [[ "$DRYRUN" == "1" ]] && { echo "+ sha256 확인: $file"; return 0; }
   [[ -f "$file" ]] || { echo "파일이 없다: $file" >&2; exit 2; }
-  got="$(python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$file")"
+  got="$(sha256_of "$file")"
   if [[ "$got" != "$want" ]]; then
     echo "해시 불일치: $file" >&2; echo "  기대 $want" >&2; echo "  실제 $got" >&2; exit 3
   fi

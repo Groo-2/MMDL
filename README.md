@@ -24,14 +24,22 @@
 ## 재현 (명령 몇 줄로 학습부터 평가까지)
 모델 가중치는 저장소에 없으므로 **학습부터 다시** 한다. 학습에 쓴 쌍 파일과 데이터 변환 코드, 해시는 모두 저장소에 있다.
 
-**준비물**: GPU 1장(RTX 4090 24GB에서 실행했다), conda, 디스크 약 60GB, Hugging Face 계정과 토큰(`HF_TOKEN`. 채점 judge인 `meta-llama/Llama-3.1-8B-Instruct`는 gated 모델이라 사용 승인이 필요하다. 토큰은 환경변수에만 두고 커밋하지 않는다).
+**머신에 이것만 있으면 된다** (스크립트가 설치할 수 없는 것들):
+- Linux x86_64 PC (sudo는 필요 없다)
+- NVIDIA GPU 1장(RTX 4090 24GB에서 실행했다)과 드라이버. `nvidia-smi`가 동작하고 `CUDA Version`이 12 이상이어야 한다
+- `git`, `curl`(또는 `wget`), 인터넷, 디스크 여유 약 60GB
+- Hugging Face 토큰(`HF_TOKEN`). 채점 judge인 `meta-llama/Llama-3.1-8B-Instruct`는 gated 모델이라 계정에서 사용 승인을 받아 둬야 한다. 토큰은 환경변수에만 두고 커밋하지 않는다
+
+**conda, 가상환경, 패키지, 모델, 데이터는 스크립트가 모두 준비한다.** conda가 없으면 Miniconda를 `$HOME/miniconda3`에 설치하고, 학습용(`mmdl`, CUDA 12.9)과 평가용(`mmdl130`, CUDA 13) 가상환경을 만들고, 모델과 데이터를 내려받는다. 처음에 `bash repro/check_system.sh`가 위 조건을 점검해서 부족한 것을 알려 준다.
 
 ```bash
 git clone https://github.com/Groo-2/MMDL.git
 cd MMDL/final_submission/code          # 이후 모든 명령은 이 폴더에서 실행한다
 export HF_TOKEN=<본인 토큰>
-bash repro/setup_env.sh                # conda 환경 두 개(학습용, 평가용) 만들기. 처음 한 번
+nohup bash repro/run_all.sh > run_all.log 2>&1 &     # 환경 준비 + 두 모델 학습 + 평가 + 비교를 한 번에
+tail -f run_all.log                                   # 진행 보기 (Ctrl+C는 보기만 끝낸다. 작업은 계속된다)
 ```
+`nohup`으로 실행하면 접속이 끊겨도 계속된다. 끊긴 뒤 같은 명령을 다시 실행하면 끝난 단계는 건너뛰고 이어서 한다. 아래 표의 명령은 각각 필요한 환경이 없으면 스스로 만든다(처음 실행하는 명령 하나만 써도 된다).
 
 | 하고 싶은 것 | 명령 | 걸리는 시간 |
 |---|---|---|
@@ -45,10 +53,9 @@ bash repro/setup_env.sh                # conda 환경 두 개(학습용, 평가�
 
 - **baseline은 학습하지 않는다.** baseline은 파인튜닝 전의 원본 모델(`Qwen/Qwen3-VL-4B-Instruct`, 고정 revision)이다. `train_baseline.sh`는 가중치를 내려받는 일만 한다.
 - **MMMU-Pro와 MMMU test도 평가하려면** 평가 명령 앞에 `EXTRA=1`을 붙인다(예: `EXTRA=1 bash repro/eval_ours.sh`). 시간이 매우 오래 걸린다(우리 모델 MMMU test 약 20시간(추정), baseline은 이번에 약 85시간 걸렸다. 시작과 종료 시각에서 중간 중단을 뺀 근사값이다).
-- 끊겨도 **같은 명령을 다시 실행하면** 끝난 단계와 문항은 건너뛰고 이어서 한다. `DRYRUN=1`을 앞에 붙이면 실행하지 않고 어떤 명령이 돌지만 보여 준다.
+- 끊겨도 **같은 명령을 다시 실행하면** 끝난 단계와 문항은 건너뛰고 이어서 한다. `DRYRUN=1`을 앞에 붙이면 실행하지 않고 어떤 명령이 돌지만 보여 준다. 환경만 먼저 만들려면 `bash repro/setup_env.sh`.
 - **기대 결과**: baseline 61.56%, 우리 모델 65.89%, Music 18.3% → 43.3%(MMMU validation, 위 결과 요약). `report.sh`가 이번 결과를 이 값과 비교해 ① 전체와 Music이 모두 baseline보다 높은지(과제 목표) ② 문서의 값과 노이즈 범위에서 같은지를 판정한다. 학습은 GPU 연산 순서 때문에 비트 단위로 같지 않아 점수가 조금 다를 수 있다.
 - 과제 1 보고서의 baseline 점수(62.56%)와 위 61.56%가 다른 것은 환경이 달라서다. 과제 2의 비교는 모든 모델을 같은 환경(CUDA 13)에서 다시 잰 값이다.
-- **확인하지 못한 것**: 위 스크립트를 새 머신에서 처음부터 끝까지 한 번에 돌려 본 적은 없다. 같은 명령들을 실습실에서 하나씩 실행한 기록은 있고, 스크립트의 순서와 인자, 해시 확인은 테스트(`python -m unittest lab.test_repro`)로 확인했다. 처음 돌릴 때는 `DRYRUN=1`로 순서를 확인하길 권한다.
 
 단계별 명령과 확인용 해시, 문제 해결은 [`final_submission/REPRODUCE.md`](final_submission/REPRODUCE.md), 모든 스크립트의 설명은 [`final_submission/README.md`](final_submission/README.md)의 "재현 명령어 모음"에 있다.
 

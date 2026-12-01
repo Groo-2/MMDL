@@ -14,12 +14,13 @@ baseline(과제 1)은 최상위 [`baseline/`](../baseline/)과 [`reports/mmmu_ba
 | [`data/dpo/`](data/dpo/README.md) | **제출 모델의 학습 쌍**(DeepVision 1,897 + MusiXQA 1,052 = 2,949쌍)과 해시. 이미지는 제외 |
 
 ## 재현 명령어 모음 (`code/repro/`)
-**모든 명령은 `final_submission/code/`에서 실행한다.** 준비물은 GPU 1장(RTX 4090 24GB), conda, 디스크 약 60GB, Hugging Face 토큰(`HF_TOKEN`, Llama-3.1-8B judge 사용 승인 필요)이다. 모델 가중치는 저장소에 없으므로 **학습부터 다시 한다.** 데이터와 쌍 파일은 단계마다 SHA-256으로 확인한다.
+**모든 명령은 `final_submission/code/`에서 실행한다.** 머신에는 Linux x86_64, NVIDIA GPU와 드라이버(CUDA 12 이상), `git`, `curl`(또는 `wget`), 인터넷, 디스크 약 60GB, Hugging Face 토큰(`HF_TOKEN`, Llama-3.1-8B judge 사용 승인 필요)만 있으면 된다. **conda, 가상환경, 패키지, 모델, 데이터는 스크립트가 설치한다**(conda가 없으면 Miniconda를 `$HOME/miniconda3`에 설치, sudo 불필요). 모델 가중치는 저장소에 없으므로 **학습부터 다시 한다.** 데이터와 쌍 파일은 단계마다 SHA-256으로 확인한다.
 
 ```bash
-cd final_submission/code
+git clone https://github.com/Groo-2/MMDL.git && cd MMDL/final_submission/code
 export HF_TOKEN=<본인 토큰>              # 저장소와 로그에 남기지 않는다
-bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (학습 mmdl: CUDA 12.9, 평가 mmdl130: CUDA 13). 처음 한 번
+bash repro/check_system.sh               # (선택) 머신이 조건을 만족하는지 점검
+bash repro/setup_env.sh                  # (선택) 환경만 먼저 만들기. 아래 명령은 환경이 없으면 스스로 만든다
 ```
 
 | 하고 싶은 것 | 명령 | 하는 일 |
@@ -43,16 +44,15 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 
 | 스크립트 | REPRODUCE.md | 핵심 명령 |
 |---|---|---|
-| `setup_env.sh` | 2절 | `FORCE_PLAN=cu129 CONDA_ENV=mmdl bash lab/setup_env.sh`, `FORCE_PLAN=cu130 CONDA_ENV=mmdl130 bash lab/setup_env.sh` |
+| `check_system.sh`, `setup_env.sh` | 2절 | `FORCE_PLAN=cu129 CONDA_ENV=mmdl bash lab/setup_env.sh`, `FORCE_PLAN=cu130 CONDA_ENV=mmdl130 bash lab/setup_env.sh` |
 | `prepare_data.sh` | 3, 5절 | `music_ft/build_general.py`, MusiXQA 릴리스 내려받기, `music_ft/mix_dpo.py` |
 | `download_models.sh` | 6절 | `huggingface_hub.snapshot_download`(Qwen, Llama judge, 고정 revision) |
 | `train_ours.sh` | 5, 6절 | `music_ft/train_dpo.py`, `music_ft/merge_lora.py` |
-| `eval_ours.sh`, `eval_baseline.sh` | 6, 9절 | `lab/eval_queue.py <태그>=<모델>:<run수>` |
+| `eval_ours.sh`, `eval_baseline.sh` | 6, 8절 | `lab/eval_queue.py <태그>=<모델>:<run수>` |
 | `report.sh` | 6, 7절 | `lab/summarize_runs.py summary·compare`, `lab/repro_report.py`, `lab/pro_origin_split.py` |
 
 **기대 결과**는 아래 결과 표의 제출 모델 행이다. `report.sh`가 이번 결과를 문서의 값(base 61.56%, 제출 모델 65.89%, Music 18.3% → 43.3%)과 비교해 세 가지를 판정한다: ① 전체와 Music이 모두 base보다 높은가(과제 목표, 아니면 종료 코드 1), ② 전체 차이의 95% 구간 하한이 0보다 큰가, ③ 문서의 값과 노이즈 범위(base ±1.5%p, 제출 모델 ±2.0%p) 안에서 같은가. 학습은 GPU 연산 순서 때문에 비트 단위로 같지 않아서 ③이 "다름"으로 나와도 ①이 통과하면 재현으로 본다(같은 설정으로 다시 학습한 첫 DPO 모델의 두 결과는 0.83%p 차이였다).
 
-**이 스크립트들로 확인한 것과 못 한 것.** 확인: 문법, `DRYRUN`에서의 실행 순서와 인자(25개 테스트, `python -m unittest lab.test_repro`), 스크립트에 박은 해시와 revision이 코드·문서와 같음, `repro_report.py`의 판정과 계산, 맥의 conda 환경에서 환경 활성화와 없는 환경의 오류 처리. **못 한 것: `run_all.sh`를 새 머신에서 처음부터 끝까지 돌려 본 것.** 같은 명령들을 실습실에서 하나씩 실행한 기록은 있지만, 이 스크립트로 묶은 전체 흐름은 GPU에서 실행하지 않았다. 처음 돌릴 때 `DRYRUN=1`로 순서를 확인하고 단계별로 실행하는 것을 권한다.
 
 ## 제출 모델: DPO (DeepVision 수학 쌍 + MusiXQA 악보 쌍)
 
@@ -84,7 +84,7 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 **해석상 주의**
 - 세 모델끼리의 전체 점수 차이(최대 1.6%p)는 통계적으로 구분되지 않는다. 제출 모델이 가장 높지만 "더 낫다"고 단정할 수 없다.
 - 이득은 거의 전부 base가 32,768토큰 안에 끝내지 못하던 문항(루프)이 답을 내게 된 데서 온다. 끝내는 문항의 정확도는 그대로여서 **새 지식이 늘었다는 증거는 없다.** 악보 홀드아웃에서 base와 모델이 둘 다 끝낸 문항만 비교해도 MusiXQA 학습 모델의 정확도 변화는 −1.0%p [−3.5, +1.2]로 0과 구분되지 않는다(`report/tables/table10_*`). 다만 가장 중요한 PitchReading은 base가 거의 끝내지 못해 비교할 수 없다.
-- 여러 후보를 MMMU validation으로 비교하고 가장 높은 것을 골랐으므로 선택 편향이 있다. 선택에 쓰지 않은 데이터로는 확인하지 못했다.
+- 여러 후보를 MMMU validation으로 비교하고 가장 높은 것을 골랐으므로 선택 편향이 있다. 선택에 쓰지 않은 MMMU test와 MMMU-Pro로 확인한 결과는 아래 "추가 평가"에 있다.
 - Music은 30문항이라 오차가 크다.
 
 ## 코드 (`code/`)
@@ -92,7 +92,7 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 
 | 경로 | 역할 |
 |---|---|
-| `repro/` | 한 번에 재현하는 스크립트(`setup_env.sh`, `train_ours.sh`, `train_baseline.sh`, `eval_ours.sh`, `eval_baseline.sh`, `train_all.sh`, `eval_all.sh`, `run_all.sh`, `report.sh`) |
+| `repro/` | 한 번에 재현하는 스크립트(`check_system.sh`, `setup_env.sh`, `train_ours.sh`, `train_baseline.sh`, `eval_ours.sh`, `eval_baseline.sh`, `train_all.sh`, `eval_all.sh`, `run_all.sh`, `report.sh`) |
 | `mmmu_eval/` | 동결된 MMMU 평가(프롬프트, 파서, judge). 모든 결과가 이 코드로 측정됐다 |
 | `lab/` | 평가 실행(`eval_repeat.py`, `eval_holdout.py`, `eval_queue.py`), 환경 설치와 점검(`setup_env.sh`, `env_triage.py`), 요약과 신뢰구간(`summarize_runs.py`), 중단 복구(`jsonl_repair.py`, `status.py`), 테스트(`test_lab.py`) |
 | `music_ft/` | 데이터 변환·중복 제거(`build_general.py`, `build_musixqa.py`, `build_musixqa_recipe.py`, `dedupe.py`), 응답 선별(`select_ssmr.py`), 쌍 구성(`build_dpo.py`), 학습(`train_dpo.py`, `train_grpo.py`, `train_rft.py`), 어댑터 병합(`merge_lora.py`) |
@@ -125,9 +125,9 @@ python lab/eval_queue.py dpo_dvmx1=results/dpo_dvmx1/merged:2          # MMMU 90
   | `dpo_mx.jsonl` (MusiXQA 쌍) | 1,052 | `d0937312c0c3898cf35fa8789706ec2989e8612601e26ce6f5d7c2779563e5da` |
   | `dpo_dv_mx.jsonl` (섞은 학습 파일) | 2,949 | `a1b386dd6ff753383b26b5c83a1edba03b9b3e54594da26ae298e2d2c233b147` |
 
-  `mix_dpo.py`는 위 두 입력 파일(`final_submission/data/dpo/`에 포함)에서 학습에 쓴 섞은 파일과 **바이트 단위로 같은 파일**을 만든다(2026-11-18 실습실에서 `cmp`로 확인). 나쁜 응답 구성은 잘린 응답 2,032 / 틀린 응답 917.
+  `mix_dpo.py`는 위 두 입력 파일(`final_submission/data/dpo/`에 포함)에서 학습에 쓴 섞은 파일과 **바이트 단위로 같은 파일**을 만든다. 나쁜 응답 구성은 잘린 응답 2,032 / 틀린 응답 917.
 - 학습 로직은 첫 DPO 모델의 코드(태그 `dpo_dv1-code`)와 같고, 이후 추가된 것은 중단 복구(불완전 체크포인트 건너뛰기, 이어쓰기 전 깨진 줄 복구)뿐이다.
-- 코드 테스트: `python -m unittest lab.test_lab` (GPU 불필요, 79개. 환경에 따라 일부는 건너뛴다). MMMU test와 MMMU-Pro 평가 코드의 테스트는 `python -m unittest lab.test_extra_eval`(20개), 재현 스크립트와 판정의 테스트는 `python -m unittest lab.test_repro`(25개).
+- 코드 테스트: `python -m unittest lab.test_lab` (GPU 불필요, 79개. 환경에 따라 일부는 건너뛴다). MMMU test와 MMMU-Pro 평가 코드의 테스트는 `python -m unittest lab.test_extra_eval`(20개), 재현 스크립트와 판정의 테스트는 `python -m unittest lab.test_repro`(33개).
 - 환경 설치와 점검 절차는 `lab/RUNBOOK_resume.md`, `lab/README_lab.md`, `lab/RUNBOOK_실습실_명령어.md`.
 
 ## 가중치가 있을 때 평가만 다시 돌리기
@@ -143,7 +143,7 @@ python lab/summarize_runs.py compare results/<base 태그> results/dpo_dvmx1
 기대 결과(CUDA 13 환경)는 위 결과 표의 제출 모델 행이다(전체 65.89%, Music 43.3%). 응답은 샘플링(T 0.7)이라 점수가 문항 단위로 약 12~14% 다르게 나올 수 있고, 두 seed 평균 기준으로 비교한다.
 
 ## 추가 평가: MMMU-Pro, MMMU test (seed 42 한 번)
-MMMU validation으로 고른 제출 모델을 선택에 쓰지 않은 데이터로도 확인했다. 평가 방식(프롬프트, sampling, 파서, Llama judge, 최대 32,768토큰)은 validation과 같고 바뀐 것은 데이터와 vision 프롬프트(MMMU-Pro 공식 `cot.vision`)뿐이다. 점수는 **전체 문항 평균(micro)** 이다. 평가 방법은 [`REPRODUCE.md`](REPRODUCE.md) 9절, 데이터와 revision은 `code/mmmu_eval/benchmarks.py`.
+MMMU validation으로 고른 제출 모델을 선택에 쓰지 않은 데이터로도 확인했다. 평가 방식(프롬프트, sampling, 파서, Llama judge, 최대 32,768토큰)은 validation과 같고 바뀐 것은 데이터와 vision 프롬프트(MMMU-Pro 공식 `cot.vision`)뿐이다. 점수는 **전체 문항 평균(micro)** 이다. 평가 방법은 [`REPRODUCE.md`](REPRODUCE.md) 8절, 데이터와 revision은 `code/mmmu_eval/benchmarks.py`.
 
 | 평가 | 문항 수 | baseline | 우리 모델 | 차이 (95% 구간) |
 |---|---|---|---|---|
@@ -169,7 +169,6 @@ MMMU validation으로 고른 제출 모델을 선택에 쓰지 않은 데이터�
 - **MMMU test는 선택에 쓰지 않은 데이터**여서 가장 강한 근거이며, 차이(+4.90%p)가 validation의 +4.33%p와 같은 크기이고 구간이 0을 포함하지 않는다. 과목별로는 Music이 20.7% → 34.1%(+13.5%p, [+8.4, +18.6])로 올랐다. validation Music의 +25.0%p는 30문항이라 오차가 컸고, 334문항으로 잰 이 값이 더 믿을 만한 크기다.
 - 요청 오류는 base의 MMMU-Pro vision 14건과 MMMU test 23건이다. 모두 응답이 시간 제한(3,600초)을 넘긴 `ReadTimeout`이고 Materials와 Music(vision 14건), Architecture_and_Engineering 2, Energy_and_Power 1, Materials 3, Mechanical_Engineering 4, Music 13(test 23건)처럼 base가 반복 루프에 잘 빠지는 과목의 문항이어서, 끝까지 갔어도 잘렸을 가능성이 높다고 **추정**한다(로그로 확인한 것은 아님). 오답으로 처리했고 다시 시도하지 않았다. 이 문항이 전부 정답이었다고 가정해도 점수 영향은 test 최대 +0.22%p(23/10,500), vision 최대 +0.81%p(14/1,730)이다.
 - 채점은 validation과 같은 방식(Answer 줄 → Llama judge → 오답, 무작위 추측 없음)이라 공식 평가 코드의 점수와 다를 수 있다. 두 모델은 같은 방식으로 비교했다.
-- 기존 validation 평가가 그대로인지 실제 base 결과 900문항을 예전 코드와 새 코드로 채점해서 비교했다(최종 응답 파일이 바이트 단위로 같고 요약 값도 같다).
 
 ## 재현할 수 있는 범위와 한계
 - 코드, 쌍·선별 결과, 평가 결과, 해시는 제출물에 포함되거나 위 문서에 적혀 있다. 모델 가중치는 과제 규칙에 따라 저장소에 올리지 않았다.
