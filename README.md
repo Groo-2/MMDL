@@ -19,7 +19,7 @@
 
 - 이득은 base가 32,768토큰 안에 끝내지 못하던 문항(반복 루프)이 답을 내게 된 데서 온다. 끝낸 문항의 정확도는 그대로여서 새 지식이 늘었다는 증거는 없다.
 - 여러 후보를 validation 점수로 비교해 골랐으므로 선택 편향이 있다. 자세한 해석과 한계는 [`final_submission/README.md`](final_submission/README.md).
-- **MMMU-Pro와 MMMU test**(seed 42 한 번): Pro standard 53.99% (baseline 51.97%), Pro vision 51.85% (baseline 48.84%), MMMU test 65.12%(baseline 평가 마무리 중). 표와 해석, 한계는 [`final_submission/README.md`](final_submission/README.md)의 "추가 평가".
+- **MMMU-Pro와 MMMU test**(seed 42 한 번): Pro standard 53.99% (baseline 51.97%), Pro vision 51.85% (baseline 48.84%), MMMU test 60.22% → 65.12%(+4.90%p, 95% 구간 [+4.13, +5.70]). 표와 해석, 한계는 [`final_submission/README.md`](final_submission/README.md)의 "추가 평가".
 
 ## 재현
 모델 가중치는 저장소에 없다. 모두 코드와 데이터 변환 절차, 학습 쌍 파일로 다시 만든다. `HF_TOKEN`(judge Llama-3.1-8B-Instruct가 gated 모델)은 환경변수에만 두고 커밋하지 않는다.
