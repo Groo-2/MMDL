@@ -52,7 +52,7 @@ bash repro/setup_env.sh                  # 0) conda 환경 두 개 만들기 (�
 
 **기대 결과**는 아래 결과 표의 제출 모델 행이다. `report.sh`가 이번 결과를 문서의 값(base 61.56%, 제출 모델 65.89%, Music 18.3% → 43.3%)과 비교해 세 가지를 판정한다: ① 전체와 Music이 모두 base보다 높은가(과제 목표, 아니면 종료 코드 1), ② 전체 차이의 95% 구간 하한이 0보다 큰가, ③ 문서의 값과 노이즈 범위(base ±1.5%p, 제출 모델 ±2.0%p) 안에서 같은가. 학습은 GPU 연산 순서 때문에 비트 단위로 같지 않아서 ③이 "다름"으로 나와도 ①이 통과하면 재현으로 본다(같은 설정으로 다시 학습한 첫 DPO 모델의 두 결과는 0.83%p 차이였다).
 
-**이 스크립트들로 확인한 것과 못 한 것.** 확인: 문법, `DRYRUN`에서의 실행 순서와 인자(24개 테스트, `python -m unittest lab.test_repro`), 스크립트에 박은 해시와 revision이 코드·문서와 같음, `repro_report.py`의 판정과 계산, 맥의 conda 환경에서 환경 활성화와 없는 환경의 오류 처리. **못 한 것: `run_all.sh`를 새 머신에서 처음부터 끝까지 돌려 본 것.** 같은 명령들을 실습실에서 하나씩 실행한 기록은 있지만, 이 스크립트로 묶은 전체 흐름은 GPU에서 실행하지 않았다. 처음 돌릴 때 `DRYRUN=1`로 순서를 확인하고 단계별로 실행하는 것을 권한다.
+**이 스크립트들로 확인한 것과 못 한 것.** 확인: 문법, `DRYRUN`에서의 실행 순서와 인자(25개 테스트, `python -m unittest lab.test_repro`), 스크립트에 박은 해시와 revision이 코드·문서와 같음, `repro_report.py`의 판정과 계산, 맥의 conda 환경에서 환경 활성화와 없는 환경의 오류 처리. **못 한 것: `run_all.sh`를 새 머신에서 처음부터 끝까지 돌려 본 것.** 같은 명령들을 실습실에서 하나씩 실행한 기록은 있지만, 이 스크립트로 묶은 전체 흐름은 GPU에서 실행하지 않았다. 처음 돌릴 때 `DRYRUN=1`로 순서를 확인하고 단계별로 실행하는 것을 권한다.
 
 ## 제출 모델: DPO (DeepVision 수학 쌍 + MusiXQA 악보 쌍)
 
@@ -127,7 +127,7 @@ python lab/eval_queue.py dpo_dvmx1=results/dpo_dvmx1/merged:2          # MMMU 90
 
   `mix_dpo.py`는 위 두 입력 파일(`final_submission/data/dpo/`에 포함)에서 학습에 쓴 섞은 파일과 **바이트 단위로 같은 파일**을 만든다(2026-11-18 실습실에서 `cmp`로 확인). 나쁜 응답 구성은 잘린 응답 2,032 / 틀린 응답 917.
 - 학습 로직은 첫 DPO 모델의 코드(태그 `dpo_dv1-code`)와 같고, 이후 추가된 것은 중단 복구(불완전 체크포인트 건너뛰기, 이어쓰기 전 깨진 줄 복구)뿐이다.
-- 코드 테스트: `python -m unittest lab.test_lab` (GPU 불필요, 79개. 환경에 따라 일부는 건너뛴다). MMMU test와 MMMU-Pro 평가 코드의 테스트는 `python -m unittest lab.test_extra_eval`(20개), 재현 스크립트와 판정의 테스트는 `python -m unittest lab.test_repro`(24개).
+- 코드 테스트: `python -m unittest lab.test_lab` (GPU 불필요, 79개. 환경에 따라 일부는 건너뛴다). MMMU test와 MMMU-Pro 평가 코드의 테스트는 `python -m unittest lab.test_extra_eval`(20개), 재현 스크립트와 판정의 테스트는 `python -m unittest lab.test_repro`(25개).
 - 환경 설치와 점검 절차는 `lab/RUNBOOK_resume.md`, `lab/README_lab.md`, `lab/RUNBOOK_실습실_명령어.md`.
 
 ## 가중치가 있을 때 평가만 다시 돌리기

@@ -76,6 +76,16 @@ class Scripts(unittest.TestCase):
         for s in SCRIPTS:
             self.assertNotRegex(s.read_text(encoding="utf-8"), r"hf_[A-Za-z0-9]{20,}", s.name)
 
+    def test_setup_env_uses_labs_conda_create(self):
+        """실습실에서 실제로 쓴 환경 생성 명령(conda-forge, gcc/gxx 포함)과 같아야 한다."""
+        rc, out = dry("setup_env.sh")
+        self.assertEqual(rc, 0, out)
+        want = "conda create -y -n {} -c conda-forge --override-channels python=3.12 pip tmux gcc_linux-64 gxx_linux-64"
+        self.assertIn(want.format("mmdl"), out)
+        self.assertIn(want.format("mmdl130"), out)
+        self.assertIn("FORCE_PLAN=cu129 CONDA_ENV=mmdl", out)
+        self.assertIn("FORCE_PLAN=cu130 CONDA_ENV=mmdl130", out)
+
     def test_dryrun_runs_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             rc, out = dry("train_ours.sh", HOME=tmp)
