@@ -16,26 +16,97 @@ baseline(과제 1)은 최상위 [`baseline/`](../baseline/)과 [`reports/mmmu_ba
 ## 재현 명령어 모음 (`code/repro/`)
 **모든 명령은 `final_submission/code/`에서 실행한다.** 머신에는 Linux x86_64, NVIDIA GPU와 드라이버(CUDA 12 이상), `git`, `curl`(또는 `wget`), 인터넷, 디스크 약 60GB, Hugging Face 토큰(`HF_TOKEN`, Llama-3.1-8B judge 사용 승인 필요)만 있으면 된다. **conda, 가상환경, 패키지, 모델, 데이터는 스크립트가 설치한다**(conda가 없으면 Miniconda를 `$HOME/miniconda3`에 설치, sudo 불필요). 모델 가중치는 저장소에 없으므로 **학습부터 다시 한다.** 데이터와 쌍 파일은 단계마다 SHA-256으로 확인한다.
 
+### 1. 한 번에 실행: 환경 → 학습 → 평가 → 비교
 ```bash
 git clone https://github.com/Groo-2/MMDL.git && cd MMDL/final_submission/code
 export HF_TOKEN=<본인 토큰>              # 저장소와 로그에 남기지 않는다
-bash repro/check_system.sh               # (선택) 머신이 조건을 만족하는지 점검
-bash repro/setup_env.sh                  # (선택) 환경만 먼저 만들기. 아래 명령은 환경이 없으면 스스로 만든다
+nohup bash repro/run_all.sh > run_all.log 2>&1 &     # 아래 1~8을 처음부터 끝까지 실행한다
+tail -f run_all.log                                   # 진행 보기 (Ctrl+C는 보기만 끝낸다. 작업은 계속된다)
+```
+`run_all.sh`는 환경 세팅만 하는 명령이 아니라 **학습과 평가, 비교까지 전부** 실행한다. 순서는 다음과 같다.
+1. **환경**: 시스템 점검, Miniconda 설치(없을 때), 가상환경 두 개 생성(학습용 `mmdl`, 평가용 `mmdl130`)과 패키지 설치
+2. **모델 내려받기**: Qwen3-VL-4B-Instruct(baseline이자 학습의 시작점), Llama-3.1-8B-Instruct(채점 judge)
+3. **학습 데이터 준비**: DeepVision 수학 원본과 MusiXQA 릴리스를 받아 해시를 확인하고, 학습 쌍 2,949개(DeepVision 1,897 + MusiXQA 1,052)를 만든다
+4. **우리 모델 학습**: DPO(LoRA r64/α128, β 0.1, 1에폭 185스텝) → `results/dpo_dvmx1/final_lora`
+5. **LoRA 병합**: `results/dpo_dvmx1/merged` (평가는 합친 모델로 한다)
+6. **우리 모델 평가**: MMMU validation 900문항 × seed 42, 43
+7. **baseline 평가**: 같은 조건으로 baseline 평가
+8. **비교와 판정**: 두 모델의 정확도와 95% 신뢰구간, 문서의 수치와 대조
+
+`nohup`으로 실행하면 접속이 끊겨도 계속되고, 끊긴 뒤 같은 명령을 다시 실행하면 끝난 단계와 문항은 건너뛰고 이어서 한다.
+
+### 2. 단계별로 실행: 학습과 평가를 따로
+아래 명령은 각각 독립적으로 실행할 수 있고, 필요한 환경이 없으면 스스로 만든다(위 1번의 `git clone`, `cd`, `export HF_TOKEN`만 먼저 하면 된다).
+
+**머신 점검과 환경만 먼저 만들기** (위 1단계)
+```bash
+bash repro/check_system.sh               # (선택) OS, GPU 드라이버, 디스크, 인터넷, 토큰 점검
+bash repro/setup_env.sh                  # conda와 가상환경 두 개 만들기
 ```
 
-| 하고 싶은 것 | 명령 | 하는 일 |
-|---|---|---|
-| **우리 모델 학습** | `bash repro/train_ours.sh` | 데이터 준비 → DPO 학습 → LoRA 병합 → `results/dpo_dvmx1/merged` |
-| **baseline 학습** | `bash repro/train_baseline.sh` | baseline은 원본 모델이라 **학습이 없다.** 고정 revision의 가중치만 내려받는다 |
-| **우리 모델 평가** | `bash repro/eval_ours.sh` | MMMU validation 900문항 × seed 42, 43 |
-| **baseline 평가** | `bash repro/eval_baseline.sh` | 같은 조건으로 baseline 평가 |
-| **두 모델 학습만** | `bash repro/train_all.sh` | 위 두 학습 스크립트 |
-| **두 모델 평가만** | `bash repro/eval_all.sh` | 두 평가 + 비교 + 문서 수치와 대조 (학습된 우리 모델이 먼저 있어야 함) |
-| **학습 + 평가 한 번에** | `bash repro/run_all.sh` | 학습 → 평가 → 비교 전부 |
-| 결과 요약과 판정 | `bash repro/report.sh` | 두 모델 요약, 전체와 Music의 차이와 95% 구간, 문서의 수치와 같은지 판정 |
+**우리 모델 학습** (위 2~5단계, 약 2.5시간 + 내려받기)
+```bash
+bash repro/train_ours.sh
+```
+- 하는 일: 모델과 데이터를 받고 학습 쌍을 만든 뒤, DPO로 학습하고 LoRA를 병합한다. 학습 중 끊겨도 같은 명령을 다시 실행하면 마지막 체크포인트에서 이어간다.
+- 결과: `results/dpo_dvmx1/final_lora/`(어댑터), `results/dpo_dvmx1/merged/`(합친 모델)
 
+**baseline 준비** (baseline은 파인튜닝하지 않은 원본 모델이라 학습이 없다)
+```bash
+bash repro/train_baseline.sh
+```
+- 하는 일: 고정된 revision(`ebb281ec…`)의 Qwen3-VL-4B-Instruct 가중치만 내려받는다.
+
+**두 모델 학습만** (위 두 명령을 차례로)
+```bash
+bash repro/train_all.sh
+```
+
+**우리 모델 평가** (약 3.2시간. 학습과 병합이 끝나 있어야 한다)
+```bash
+bash repro/eval_ours.sh
+```
+- 하는 일: judge 모델을 받고, 합친 모델로 MMMU validation 900문항을 seed 42, 43으로 평가한다.
+- 결과: `results/dpo_dvmx1/run_00`, `run_01`(`summary.json`, `final_predictions.jsonl`)
+- 학습·병합 결과가 없으면 먼저 `bash repro/train_ours.sh`를 실행하라고 안내하고 멈춘다.
+
+**baseline 평가** (약 7~11시간(추정). baseline은 반복 루프가 많아 훨씬 오래 걸린다)
+```bash
+bash repro/eval_baseline.sh
+```
+- 하는 일: 같은 조건(프롬프트, sampling, 최대 32,768토큰, judge)으로 baseline을 평가한다.
+- 결과: `results/base_130/run_00`, `run_01`
+
+**두 모델 평가만** (위 두 명령 + 비교, 우리 모델의 학습과 병합이 끝나 있어야 한다)
+```bash
+bash repro/eval_all.sh
+```
+
+**결과 비교와 판정** (몇 분, GPU 불필요)
+```bash
+bash repro/report.sh
+```
+- 하는 일: 두 모델의 정확도 요약, 전체와 Music의 차이와 문항 단위 paired bootstrap 95% 신뢰구간, 그리고 이번 결과가 ① 전체와 Music이 모두 baseline보다 높은지(과제 목표) ② 문서의 값과 노이즈 범위에서 같은지를 출력한다.
+
+**한 단계만 따로 실행하고 싶을 때**
+```bash
+bash repro/prepare_data.sh               # 데이터와 학습 쌍 준비만 (GPU 불필요). 단계마다 SHA-256 확인
+bash repro/download_models.sh base       # Qwen3-VL-4B-Instruct만 내려받기 (judge만: judge, 둘 다: 인자 없이)
+```
+
+| 하고 싶은 것 | 명령 | 걸리는 시간 |
+|---|---|---|
+| 우리 모델 학습 | `bash repro/train_ours.sh` | 약 2.5시간 + 내려받기 |
+| 우리 모델 평가 | `bash repro/eval_ours.sh` | 약 3.2시간 |
+| baseline 평가 | `bash repro/eval_baseline.sh` | 약 7~11시간(추정) |
+| 두 모델 학습만 | `bash repro/train_all.sh` | 약 2.5시간 |
+| 두 모델 평가만 | `bash repro/eval_all.sh` | 약 10~14시간(추정) |
+| 학습 + 평가 한 번에 | `bash repro/run_all.sh` | 약 13~17시간(추정) |
+
+### 옵션
 - **MMMU-Pro와 MMMU test도 평가하려면** 평가 스크립트 앞에 `EXTRA=1`을 붙인다(예: `EXTRA=1 bash repro/eval_ours.sh`, `EXTRA=1 bash repro/run_all.sh`). 기본값은 validation만이다.
-- 끊겨도 **같은 명령을 다시 실행하면** 끝난 단계와 끝난 문항은 건너뛰고 이어서 한다. 어떤 명령이 실행될지만 보려면 `DRYRUN=1`을 앞에 붙인다. conda 없이 지금 python 환경을 그대로 쓰려면 `SKIP_CONDA=1`, 환경 이름은 `TRAIN_ENV`, `EVAL_ENV`로 바꾼다.
+- 끊겨도 **같은 명령을 다시 실행하면** 끝난 단계와 끝난 문항은 건너뛰고 이어서 한다. 어떤 명령이 실행될지만 보려면 `DRYRUN=1`을 앞에 붙인다.
+- conda 없이 지금 python 환경을 그대로 쓰려면 `SKIP_CONDA=1`, 환경 이름은 `TRAIN_ENV`, `EVAL_ENV`로 바꾼다.
 - 결과는 `results/dpo_dvmx1/`(우리 모델)와 `results/base_130/`(baseline)에 쌓인다. validation은 `run_00`, `run_01`(seed 42, 43), 그 외 벤치마크는 `<벤치마크>/run_NN`.
 
 **걸리는 시간.** 측정값: 우리 모델 DPO 학습 8,321초(약 2.3시간), 우리 모델 validation 평가 한 seed 약 1.6시간, 우리 모델 MMMU-Pro standard10 약 3.7시간, base는 같은 standard10에 약 12.5시간. 나머지는 이 값에서 환산한 **추정**이다: `run_all.sh`(학습 + validation 평가)는 내려받기를 빼고 약 13~17시간, `EXTRA=1`의 MMMU test는 우리 모델 약 20시간(추정), base는 이번에 약 85시간 걸렸다(시작과 종료 시각에서 중간 중단을 뺀 근사값. base는 32,768토큰까지 도는 반복이 많다). 우리 모델이 훨씬 빠른 이유가 곧 이득의 출처다(아래 결과 해석).
